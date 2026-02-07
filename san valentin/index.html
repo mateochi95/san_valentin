@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mi Universo Infinito ❤️</title>
+    
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/control_utils/control_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+
+    <link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@700&family=Courier+Prime&family=Montserrat:wght@300&display=swap" rel="stylesheet">
+    
+    <style>
+        /* --- ESTILOS GENERALES (INTACTOS) --- */
+        :root { --color-amor: #ff4d6d; --color-espacio: #02020a; }
+        body, html { margin: 0; padding: 0; width: 100%; height: 100%; background-color: var(--color-espacio); overflow: hidden; font-family: 'Montserrat', sans-serif; }
+        #canvas-container { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 1; display: none; }
+        #overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: radial-gradient(circle, #1a1a2e 0%, #000000 100%); z-index: 1000; display: flex; flex-direction: column; justify-content: center; align-items: center; transition: 1s; color: white; }
+        .btn-inicio { padding: 15px 50px; font-size: 1.5rem; background: transparent; color: #fff; border: 2px solid #ff4d6d; border-radius: 50px; cursor: pointer; transition: 0.3s; box-shadow: 0 0 20px rgba(255, 77, 109, 0.5); font-family: 'Dancing Script', cursive; }
+        .btn-inicio:hover { background: #ff4d6d; transform: scale(1.1); color: white; }
+
+        #modal-container { position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: 500; display: flex; justify-content: center; align-items: center; pointer-events: none; }
+        #modal-card { background-color: #fdfbf7; width: 90%; max-width: 800px; display: flex; flex-direction: row; flex-wrap: wrap; border-radius: 15px; box-shadow: 0 0 50px rgba(255, 255, 255, 0.2); transform: scale(0); opacity: 0; transition: all 0.8s cubic-bezier(0.19, 1, 0.22, 1); overflow: hidden; position: relative; padding: 30px; border: 1px solid #e0e0e0; }
+        #modal-card.active { transform: scale(1); opacity: 1; pointer-events: auto; }
+        #modal-card::before { content: ''; position: absolute; top: 0; left: 0; width: 100%; height: 5px; background: linear-gradient(90deg, #ff9a9e 0%, #fecfef 99%, #fecfef 100%); }
+        .card-content { flex: 1; min-width: 300px; padding: 20px; display: flex; flex-direction: column; justify-content: center; text-align: left; color: #333; }
+        .card-title { font-family: 'Dancing Script', cursive; font-size: 3rem; color: #ff4d6d; margin: 0 0 20px 0; text-shadow: 2px 2px 0px rgba(0,0,0,0.1); }
+        .card-text { font-family: 'Courier Prime', monospace; font-size: 1.1rem; line-height: 1.6; color: #555; margin-bottom: 30px; border-left: 3px solid #ff4d6d; padding-left: 15px; }
+        .card-image-wrapper { flex: 1; min-width: 300px; padding: 20px; display: flex; justify-content: center; align-items: center; }
+        .polaroid { background: white; padding: 15px 15px 50px 15px; box-shadow: 5px 10px 20px rgba(0,0,0,0.15); transform: rotate(-3deg); transition: transform 0.3s; }
+        .polaroid:hover { transform: rotate(0deg) scale(1.02); }
+        .polaroid img { width: 100%; max-width: 300px; height: auto; display: block; filter: sepia(10%); }
+        .btn-cerrar { align-self: flex-start; background: #333; color: white; border: none; padding: 12px 30px; border-radius: 5px; font-family: 'Montserrat', sans-serif; font-size: 0.9rem; cursor: pointer; transition: 0.3s; }
+        .btn-cerrar:hover { background: #ff4d6d; }
+        @media (max-width: 700px) { #modal-card { flex-direction: column-reverse; width: 85%; max-height: 80vh; overflow-y: auto; padding: 20px;} .polaroid { margin-bottom: 20px; } }
+
+        /* --- ESTILOS UI PARTICULAS --- */
+        #particle-universe { position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: 2000; background: black; display: none; opacity: 0; transition: opacity 1.5s; }
+        #input-video { display: none; }
+        #particle-ui { position: absolute; bottom: 30px; left: 50%; transform: translateX(-50%); width: 90%; max-width: 500px; text-align: center; color: white; pointer-events: none; }
+        .p-instruction { font-family: 'Dancing Script'; font-size: 2rem; color: #ff4d6d; text-shadow: 0 0 10px rgba(255, 77, 109, 0.8); animation: pulseText 2s infinite; }
+        .hand-status { font-size: 0.9rem; opacity: 0.8; margin-top: 10px; font-family: 'Montserrat'; }
+        .btn-back-universe { position: absolute; top: 20px; left: 20px; z-index: 2001; background: none; border: 1px solid rgba(255,255,255,0.5); color: white; padding: 10px 20px; border-radius: 30px; cursor: pointer; font-family: 'Montserrat'; pointer-events: auto; }
+        .cam-loading { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); font-size: 1.2rem; color: #ff4d6d; font-family: 'Montserrat'; animation: pulse 1s infinite; pointer-events: none; text-align: center; }
+        @keyframes pulse { 0% { opacity: 0.5; } 100% { opacity: 1; } }
+        @keyframes pulseText { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.05); } }
+    </style>
+</head>
+<body>
+    <audio id="musica" loop><source src="musica.mp3" type="audio/mpeg"></audio>
+    <video id="input-video"></video>
+
+    <div id="overlay"><h1 style="font-family: 'Dancing Script'; font-size: 3rem;">Mi Universo</h1><button class="btn-inicio" onclick="iniciarExperiencia()">Entrar ❤️</button></div>
+    
+    <div id="canvas-container"></div>
+    
+    <div id="modal-container">
+        <div id="modal-card">
+            <div class="card-content">
+                <h2 class="card-title" id="card-title">Recuerdo</h2>
+                <p class="card-text" id="card-text">Texto...</p>
+                <button class="btn-cerrar" onclick="cerrarModal()">← Volver al plano principal</button>
+            </div>
+            <div class="card-image-wrapper">
+                <div class="polaroid"><img id="card-img" src="" alt="Recuerdo"></div>
+            </div>
+        </div>
+    </div>
+
+    <div id="particle-universe">
+        <button class="btn-back-universe" onclick="cerrarParticulas()">← Regresar</button>
+        <div class="cam-loading" id="cam-loading">Conectando con las estrellas...<br><small>(Permite la cámara)</small></div>
+        <div id="particle-ui">
+            <div class="p-instruction">Cierra tu mano para ver el mensaje...</div>
+            <div class="hand-status" id="hand-status">Esperando mano...</div>
+        </div>
+    </div>
+
+    <script>
+        // --- DATOS Y VARIABLES (INTACTOS) ---
+       const momentos = [
+    { img: 'foto1.jpeg', title: 'Mi felicidad', texto: 'Desde el colegio hasta hoy, entendí que la felicidad no se busca, se construye. Y tú has sido parte de cada paso de mi camino.' },
+
+    { img: 'foto15.jpeg', title: 'Nuestro comienzo', texto: 'Nos conocimos cuando solo éramos estudiantes soñando. Hoy seguimos caminando juntos hacia algo mucho más grande.' },
+
+    { img: 'foto6.jpeg', title: 'Destino', texto: 'No creo que haya sido casualidad. Creo que Dios nos cruzó en el momento exacto.' },
+
+    { img: 'foto18.jpeg', title: 'Tu vocación', texto: 'Admiro tu corazón para servir y cuidar a otros. Tu vocación como enfermera refleja el amor de Dios en ti.' },
+
+    { img: 'foto19.jpeg', title: 'Mi inspiración', texto: 'Tu fe, tu esfuerzo y tu disciplina me inspiran a dar lo mejor de mí en cada etapa de mi vida.' },
+
+    { img: 'foto3.jpeg', title: 'De la mano', texto: 'Desde el colegio hasta nuestros sueños profesionales, caminar contigo siempre ha sido lo mejor.' },
+
+    { img: 'foto9.jpeg', title: 'Locuas', texto: 'Por ser la única que puedo llamar "mi loca", mi amiga, mi confidente y mi amor.' },
+
+    { img: 'foto2.jpeg', title: 'Apoyo', texto: 'Gracias por estar conmigo en los días difíciles, cuando estudiar, soñar y avanzar parecía pesado.' },
+
+    { img: 'foto7.jpeg', title: 'Complicidad', texto: 'Entendernos con una mirada es una conexión que solo el tiempo y el amor construyen.' },
+
+    { img: 'foto10.jpeg', title: 'Tu risa', texto: 'Tu risa es el recordatorio diario de que el amor también se disfruta.' },
+
+    { img: 'foto11.jpeg', title: 'Abrazos', texto: 'Tu abrazo es mi refugio después de días largos y cansados.' },
+
+    { img: 'foto12.jpeg', title: 'Paz', texto: 'La paz que siento contigo es una bendición que agradezco a Dios.' },
+
+    { img: 'foto13.jpeg', title: 'Sueños', texto: 'Soñar contigo incluye una casa, una familia y un amor construido con paciencia.' },
+
+    { img: 'foto14.jpeg', title: 'Fe compartida', texto: 'Poner a Dios en el centro de nuestra relación es el cimiento más fuerte que tenemos.' },
+
+    { img: 'foto8.jpeg', title: 'Siempre te amaré', texto: 'Desde aquella vez en la que se te calló la carta super que me voverias loco.' },
+
+    { img: 'foto16.jpeg', title: 'Mi niña', texto: 'Deseo poder ver sonreir a una princesa con tus ojos.' },
+
+    { img: 'foto17.jpeg', title: 'Tus ojos', texto: 'Siempre me miras con amor, como si no hubiera otro mundo.' },
+
+    { img: 'foto4.jpeg', title: 'Especial?', texto: 'Gracias por ser la mujer que me ha hecho sentirme especial.' },
+
+    { img: 'foto5.jpeg', title: 'Hogar', texto: 'No importa el lugar, mientras estés tú, ahí está mi hogar.' },
+
+    { img: 'foto20.jpeg', title: 'Familia', texto: 'Sueño con formar una familia contigo, basada en amor, respeto y ....... jaja' },
+
+    { img: 'foto21.jpeg', title: 'Promesa', texto: 'No prometo una vida perfecta, pero sí caminar contigo en cada etapa.' },
+
+    { img: 'foto22.jpeg', title: 'Para siempre', texto: 'Quiero elegirte todos los días, incluso cuando no sea fácil.' },
+
+    { img: 'foto23.jpeg', title: 'Mi muñeca', texto: 'Siempre me has parecido la mujer mas hermosa y quiero poder tener el privilegio de verte todos los dias.' }
+];
+
+
+        let scene, camera, renderer, raycaster, mouse;
+        let heartStars = [], backgroundStarsTwinkling, distantStars, galaxyGroup; 
+        let shootingStars = [];
+        let modalOpen = false, isZooming = false, isReturning = false;
+        let targetPosition = new THREE.Vector3(), originalCameraPosition = new THREE.Vector3();
+        let clickedStarData = null, centralStarMesh; 
+        let animationIdMain; 
+
+        // --- FUNCIÓN DE TEXTURA ---
+        function generateStarTexture(opacity) {
+            const canvas = document.createElement('canvas'); canvas.width = 32; canvas.height = 32;
+            const ctx = canvas.getContext('2d');
+            const grad = ctx.createRadialGradient(16,16,0,16,16,16);
+            grad.addColorStop(0, `rgba(255,255,255,${opacity})`); grad.addColorStop(1, 'rgba(0,0,0,0)');
+            ctx.fillStyle = grad; ctx.fillRect(0,0,32,32); return new THREE.CanvasTexture(canvas);
+        }
+
+        function iniciarExperiencia() {
+            document.getElementById('overlay').style.opacity = '0';
+            setTimeout(() => {
+                document.getElementById('overlay').style.display = 'none';
+                document.getElementById('canvas-container').style.display = 'block';
+                document.getElementById('musica').play().catch(() => {});
+                init3D();
+                animate();
+            }, 1000);
+        }
+
+        // --- UNIVERSO PRINCIPAL (INTACTO) ---
+        function init3D() {
+            scene = new THREE.Scene();
+            scene.fog = new THREE.FogExp2(0x02020a, 0.0025);
+            camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+            camera.position.z = 35;
+            originalCameraPosition.copy(camera.position);
+            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(window.devicePixelRatio);
+            document.getElementById('canvas-container').appendChild(renderer.domElement);
+            scene.add(new THREE.AmbientLight(0x404040, 2));
+            
+            crearGalaxiasFondo();
+            crearEstrellasFondoEstticas();
+            crearEstrellasTitilantes();
+            crearCorazon3D(); 
+            crearEstrellaCentral(); 
+
+            raycaster = new THREE.Raycaster();
+            mouse = new THREE.Vector2();
+            window.addEventListener('click', onMouseClick, false);
+            window.addEventListener('resize', onWindowResize, false);
+            document.addEventListener('mousemove', onMouseMove, false);
+        }
+
+        function generateGalaxyTexture(colorRGB) {
+            const canvas = document.createElement('canvas'); canvas.width = 128; canvas.height = 128;
+            const ctx = canvas.getContext('2d');
+            const grad = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+            grad.addColorStop(0, `rgba(${colorRGB}, 0.4)`); grad.addColorStop(0.4, `rgba(${colorRGB}, 0.2)`); grad.addColorStop(1, 'rgba(0,0,0,0)');
+            ctx.fillStyle = grad; ctx.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(canvas);
+        }
+
+        function crearGalaxiasFondo() {
+            galaxyGroup = new THREE.Group();
+            ['100, 100, 255', '255, 100, 255', '100, 255, 255'].forEach(color => {
+                const material = new THREE.SpriteMaterial({ map: generateGalaxyTexture(color), transparent: true, blending: THREE.AdditiveBlending });
+                const sprite = new THREE.Sprite(material);
+                sprite.position.set((Math.random()-0.5)*400, (Math.random()-0.5)*400, -200 - Math.random()*100);
+                const scale = 150 + Math.random() * 100; sprite.scale.set(scale, scale, 1);
+                galaxyGroup.add(sprite);
+            });
+            scene.add(galaxyGroup);
+        }
+
+        function crearEstrellasFondoEstticas() {
+            const geo = new THREE.BufferGeometry();
+            const vertices = []; for (let i=0; i<4000; i++) vertices.push((Math.random()-0.5)*400, (Math.random()-0.5)*400, (Math.random()-0.5)*400);
+            geo.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+            distantStars = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xffffff, size: 0.25, transparent: true, opacity: 0.9 }));
+            scene.add(distantStars);
+        }
+
+        function crearEstrellasTitilantes() {
+            const geo = new THREE.BufferGeometry();
+            const vertices = []; for (let i=0; i<1000; i++) vertices.push((Math.random()-0.5)*350, (Math.random()-0.5)*350, (Math.random()-0.5)*200 - 50);
+            geo.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+            backgroundStarsTwinkling = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xffffff, size: 0.8, map: generateStarTexture(0.5), transparent: true, blending: THREE.AdditiveBlending }));
+            scene.add(backgroundStarsTwinkling);
+        }
+
+        function crearEstrellaCentral() {
+            const texture = generateStarTexture(1);
+            const material = new THREE.SpriteMaterial({ map: texture, color: 0xffdd44, transparent: true, blending: THREE.AdditiveBlending });
+            centralStarMesh = new THREE.Sprite(material);
+            centralStarMesh.scale.set(5, 5, 1);
+            centralStarMesh.position.set(0, 0, 2); 
+            const light = new THREE.PointLight(0xffdd44, 2, 20);
+            centralStarMesh.add(light);
+            scene.add(centralStarMesh);
+        }
+
+        class ShootingStar {
+            constructor() {
+                this.active = false;
+                const starTexture = generateStarTexture(1);
+                const headMaterial = new THREE.SpriteMaterial({ map: starTexture, color: 0xffffff, transparent: true, blending: THREE.AdditiveBlending });
+                this.head = new THREE.Sprite(headMaterial);
+                this.head.scale.set(2, 2, 1);
+                this.light = new THREE.PointLight(0xaaddff, 2, 15);
+                this.head.add(this.light);
+                this.trailGeometry = new THREE.BufferGeometry();
+                const trailLength = 15;
+                this.trailPositions = new Float32Array(trailLength * 3);
+                this.trailGeometry.setAttribute('position', new THREE.BufferAttribute(this.trailPositions, 3));
+                this.trail = new THREE.Line(this.trailGeometry, new THREE.LineBasicMaterial({ color: 0xaaddff, transparent: true, opacity: 0.3 }));
+                this.velocity = new THREE.Vector3();
+                scene.add(this.head); scene.add(this.trail);
+                this.reset();
+            }
+            reset() {
+                this.head.position.set((Math.random()-0.5)*200, (Math.random()-0.5)*200, (Math.random()-0.5)*100 - 50);
+                this.velocity.set((Math.random()-0.5)*2, (Math.random()-0.5)*2, 0).normalize().multiplyScalar(2 + Math.random());
+                for(let i=0; i < this.trailPositions.length / 3; i++) {
+                    this.trailPositions[i*3] = this.head.position.x;
+                    this.trailPositions[i*3+1] = this.head.position.y;
+                    this.trailPositions[i*3+2] = this.head.position.z;
+                }
+                this.active = true;
+            }
+            update() {
+                if(!this.active) return;
+                this.head.position.add(this.velocity);
+                const positions = this.trail.geometry.attributes.position.array;
+                const totalPoints = positions.length / 3;
+                for (let i = totalPoints - 1; i > 0; i--) {
+                    positions[i * 3] = positions[(i - 1) * 3];
+                    positions[i * 3 + 1] = positions[(i - 1) * 3 + 1];
+                    positions[i * 3 + 2] = positions[(i - 1) * 3 + 2];
+                }
+                positions[0] = this.head.position.x; positions[1] = this.head.position.y; positions[2] = this.head.position.z;
+                this.trail.geometry.attributes.position.needsUpdate = true;
+                if(Math.abs(this.head.position.x) > 180 || Math.abs(this.head.position.y) > 180) if(Math.random() > 0.9) this.reset();
+            }
+        }
+
+        function crearCorazon3D() {
+            const material = new THREE.SpriteMaterial({ map: generateStarTexture(1), color: 0xffffff, transparent: true, blending: THREE.AdditiveBlending });
+            const totalEstrellas = momentos.length; 
+            const linePositions = []; 
+
+            for (let i = 0; i < totalEstrellas; i++) {
+                const t = (i / totalEstrellas) * 2 * Math.PI;
+                const x = 1.2 * (16 * Math.pow(Math.sin(t), 3));
+                const y = 1.2 * (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t));
+                const z = 0;
+                const sprite = new THREE.Sprite(material.clone());
+                sprite.position.set(x, y, z); 
+                sprite.scale.set(3, 3, 1);
+                sprite.userData = { momentoData: momentos[i] };
+                scene.add(sprite); 
+                heartStars.push(sprite);
+                linePositions.push(x, y, z);
+            }
+            const lineGeometry = new THREE.BufferGeometry();
+            lineGeometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(linePositions), 3));
+            const lineMaterial = new THREE.LineBasicMaterial({ color: 0xffffff, linewidth: 1, transparent: true, opacity: 0.5 });
+            const heartLine = new THREE.LineLoop(lineGeometry, lineMaterial);
+            heartLine.position.z = -0.1; 
+            scene.add(heartLine);
+        }
+
+        function animate() {
+            animationIdMain = requestAnimationFrame(animate);
+            const time = Date.now() * 0.001;
+            
+            if(backgroundStarsTwinkling) { backgroundStarsTwinkling.material.size = 1.0 + Math.sin(time * 2) * 0.4; backgroundStarsTwinkling.material.opacity = 0.7 + Math.sin(time * 3) * 0.3; }
+            
+            if(centralStarMesh) {
+                const scale = 5 + Math.sin(time * 2.5) * 0.5;
+                centralStarMesh.scale.set(scale, scale, 1);
+            }
+
+            if (shootingStars.length < 2) shootingStars.push(new ShootingStar());
+            shootingStars.forEach(s => s.update());
+
+            if (isZooming) {
+                camera.position.lerp(targetPosition, 0.05);
+                if (camera.position.distanceTo(targetPosition) < 0.5) { isZooming = false; abrirInterfaz(clickedStarData); }
+            } else if (isReturning) {
+                camera.position.lerp(originalCameraPosition, 0.05);
+                if (camera.position.distanceTo(originalCameraPosition) < 0.5) isReturning = false;
+            } else if (!modalOpen) {
+                camera.position.x += (mouse.x * 4 - camera.position.x) * 0.03;
+                camera.position.y += (mouse.y * 4 - camera.position.y) * 0.03;
+                camera.lookAt(scene.position);
+                if(distantStars) distantStars.rotation.y = mouse.x * 0.2; 
+                if(galaxyGroup) { galaxyGroup.position.x = -mouse.x * 25; galaxyGroup.position.y = -mouse.y * 25; }
+            }
+            renderer.render(scene, camera);
+        }
+
+        function onMouseClick(event) {
+            if (modalOpen || isZooming || isReturning) return;
+            mouse.x = (event.clientX / window.innerWidth) * 2 - 1; mouse.y = -(event.clientY / window.innerHeight) * 2 + 1;
+            raycaster.setFromCamera(mouse, camera);
+            
+            const intersectsCentral = raycaster.intersectObject(centralStarMesh);
+            if (intersectsCentral.length > 0) {
+                activarParticulas(); 
+                return;
+            }
+
+            const intersects = raycaster.intersectObjects(heartStars);
+            if (intersects.length > 0) { clickedStarData = intersects[0].object.userData.momentoData; targetPosition.copy(intersects[0].object.position); targetPosition.z += 4; isZooming = true; }
+        }
+
+        function abrirInterfaz(datos) { modalOpen = true; document.getElementById('card-title').innerText = datos.title || 'Recuerdo'; document.getElementById('card-text').innerText = datos.texto; document.getElementById('card-img').src = datos.img; document.getElementById('modal-card').classList.add('active'); }
+        function cerrarModal() { document.getElementById('modal-card').classList.remove('active'); setTimeout(() => { modalOpen = false; isReturning = true; }, 500); }
+        function onMouseMove(e) { mouse.x = (e.clientX / window.innerWidth) * 2 - 1; mouse.y = -(e.clientY / window.innerHeight) * 2 + 1; }
+        function onWindowResize() { camera.aspect = window.innerWidth/window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight); }
+
+
+        // =========================================================================================
+        // ======================  SISTEMA DE PARTÍCULAS (SUAVIZADO) ===============================
+        // =========================================================================================
+
+        let pScene, pCamera, pRenderer, pParticles, pGeometry;
+        let pAnimationId;
+        let particlesData = []; 
+        let handClosed = false;
+        let cameraEnabled = false;
+        let textTargets = []; 
+        const PARTICLE_COUNT = 8000;
+
+        function activarParticulas() {
+            const container = document.getElementById('particle-universe');
+            container.style.display = 'block';
+            setTimeout(() => { container.style.opacity = '1'; }, 100);
+            
+            // 1. Calcular Puntos del Texto al instante (Canvas 2D)
+            const textPoints = calculateTextPositions();
+            
+            // 2. Iniciar Sistema Visual
+            initParticleSystemWithTargets(textPoints);
+            
+            // 3. Cámara
+            startCamera();
+        }
+
+        function cerrarParticulas() {
+            const container = document.getElementById('particle-universe');
+            container.style.opacity = '0';
+            setTimeout(() => { container.style.display = 'none'; }, 1500);
+            if(pAnimationId) cancelAnimationFrame(pAnimationId);
+        }
+
+        // --- CALCULO DE TEXTO POR PIXELES ---
+        function calculateTextPositions() {
+            const canvas = document.createElement('canvas');
+            const ctx = canvas.getContext('2d');
+            canvas.width = 1024; 
+            canvas.height = 512;
+
+            // Dibujar Texto Cursiva
+            ctx.font = "bold 130px 'Dancing Script', cursive";
+            ctx.fillStyle = "red";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillText("¿Quieres ser", canvas.width/2, canvas.height/2 - 70);
+            ctx.fillText("mi San Valentin?", canvas.width/2, canvas.height/2 + 70);
+
+            // Escanear Pixeles
+            const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+            const data = imageData.data;
+            const points = [];
+
+            for(let y = 0; y < canvas.height; y += 4) { // Saltar pixeles para optimizar
+                for(let x = 0; x < canvas.width; x += 4) {
+                    const index = (y * canvas.width + x) * 4;
+                    // Si el pixel no es transparente (alpha > 128)
+                    if(data[index + 3] > 128) {
+                        points.push({
+                            x: (x - canvas.width/2) * 0.4,  // Escalar para 3D
+                            y: -(y - canvas.height/2) * 0.4, // Invertir Y
+                            z: 0
+                        });
+                    }
+                }
+            }
+            return points;
+        }
+
+        function initParticleSystemWithTargets(points) {
+            const container = document.getElementById('particle-universe');
+            // Limpiar anterior
+            while(container.children.length > 3) { container.removeChild(container.lastChild); }
+
+            pScene = new THREE.Scene();
+            pCamera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+            pCamera.position.z = 150; 
+            
+            pRenderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
+            pRenderer.setSize(window.innerWidth, window.innerHeight);
+            container.appendChild(pRenderer.domElement);
+
+            pGeometry = new THREE.BufferGeometry();
+            const positions = new Float32Array(PARTICLE_COUNT * 3);
+            textTargets = [];
+            particlesData = [];
+
+            // Rellenar targets ciclando los puntos encontrados
+            for(let i=0; i<PARTICLE_COUNT; i++) {
+                // Posición Inicial: Dispersa
+                positions[i*3] = (Math.random() - 0.5) * 400;
+                positions[i*3+1] = (Math.random() - 0.5) * 400;
+                positions[i*3+2] = (Math.random() - 0.5) * 400;
+
+                // Datos movimiento
+                particlesData.push({
+                    vx: (Math.random() - 0.5) * 0.5,
+                    vy: (Math.random() - 0.5) * 0.5,
+                    vz: (Math.random() - 0.5) * 0.5
+                });
+
+                // Asignar Target (si hay puntos, sino 0,0,0)
+                if(points.length > 0) {
+                    const p = points[i % points.length];
+                    textTargets.push({ x: p.x, y: p.y, z: p.z });
+                } else {
+                    textTargets.push({ x: 0, y: 0, z: 0 });
+                }
+            }
+            
+            pGeometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+            
+            // MATERIAL ROJO 
+            const pMaterial = new THREE.PointsMaterial({ 
+                color: 0xff0000, 
+                size: 2.0, 
+                transparent: true, 
+                opacity: 0.9,
+                blending: THREE.AdditiveBlending,
+                map: generateStarTexture(1.0),
+                depthWrite: false
+            });
+            
+            pParticles = new THREE.Points(pGeometry, pMaterial);
+            pScene.add(pParticles);
+
+            animateParticles();
+        }
+
+        function animateParticles() {
+            pAnimationId = requestAnimationFrame(animateParticles);
+            
+            const positions = pGeometry.attributes.position.array;
+            const total = PARTICLE_COUNT;
+
+            for(let i=0; i<total; i++) {
+                if (handClosed) {
+                    // --- MANO CERRADA: IMAN AL TEXTO SUAVE ---
+                    const tx = textTargets[i].x;
+                    const ty = textTargets[i].y;
+                    const tz = textTargets[i].z;
+                    
+                    // VELOCIDAD SUAVE: 0.04 (Antes 0.15)
+                    positions[i*3] += (tx - positions[i*3]) * 0.04;
+                    positions[i*3+1] += (ty - positions[i*3+1]) * 0.04;
+                    positions[i*3+2] += (tz - positions[i*3+2]) * 0.04;
+
+                } else {
+                    // --- MANO ABIERTA: FLOTAR ---
+                    positions[i*3] += particlesData[i].vx;
+                    positions[i*3+1] += particlesData[i].vy;
+                    positions[i*3+2] += particlesData[i].vz;
+
+                    if(Math.abs(positions[i*3]) > 150) particlesData[i].vx *= -1;
+                    if(Math.abs(positions[i*3+1]) > 150) particlesData[i].vy *= -1;
+                    if(Math.abs(positions[i*3+2]) > 150) particlesData[i].vz *= -1;
+                }
+            }
+            
+            pGeometry.attributes.position.needsUpdate = true;
+            pRenderer.render(pScene, pCamera);
+        }
+
+        // --- MEDIA PIPE HAND TRACKING ---
+        async function startCamera() {
+            if (cameraEnabled) return;
+            const videoElement = document.getElementById('input-video');
+            
+            const hands = new Hands({locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`});
+            hands.setOptions({ maxNumHands: 1, modelComplexity: 0, minDetectionConfidence: 0.5, minTrackingConfidence: 0.5 });
+            hands.onResults(onHandsResults);
+            
+            const cam = new Camera(videoElement, { onFrame: async () => { await hands.send({image: videoElement}); }, width: 640, height: 480 });
+            try { await cam.start(); cameraEnabled = true; document.getElementById('cam-loading').style.display = 'none'; } 
+            catch (e) { document.getElementById('cam-loading').innerHTML = "Error: Cámara bloqueada.<br>Usa Localhost o HTTPS."; }
+        }
+
+        function onHandsResults(results) {
+            const statusEl = document.getElementById('hand-status');
+            if (results.multiHandLandmarks && results.multiHandLandmarks.length > 0) {
+                const landmarks = results.multiHandLandmarks[0];
+                const tips = [8, 12, 16, 20]; 
+                let extendedFingers = 0;
+                tips.forEach(tip => {
+                    const dTip = Math.hypot(landmarks[tip].x - landmarks[0].x, landmarks[tip].y - landmarks[0].y);
+                    const dMid = Math.hypot(landmarks[tip-2].x - landmarks[0].x, landmarks[tip-2].y - landmarks[0].y);
+                    if (dTip > dMid) extendedFingers++;
+                });
+
+                if (extendedFingers <= 1) { 
+                    handClosed = true;
+                    statusEl.innerText = "¡Mano cerrada! ❤️";
+                    statusEl.style.color = "#ff4d6d";
+                    statusEl.style.fontWeight = "bold";
+                } else {
+                    handClosed = false;
+                    statusEl.innerText = "Mano abierta (Cierra el puño)";
+                    statusEl.style.color = "#fff";
+                    statusEl.style.fontWeight = "normal";
+                }
+            } else {
+                handClosed = false;
+                statusEl.innerText = "Muestra tu mano...";
+            }
+        }
+    </script>
+</body>
+</html>
